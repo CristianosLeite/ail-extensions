@@ -5,7 +5,7 @@ Extensions for [AIL](https://github.com/CristianosLeite/ail), a programming lang
 ## Modules
 
 - `editors/`: support for AIL sources (`.aiw`) in editors, one directory an editor
-  - [`editors/vscode/`](editors/vscode/README.md): VS Code: syntax highlighting, folding of the blocks, and Format Document through the formatter of the language. Plain JavaScript, nothing to build; its README says how to install it
+  - [`editors/vscode/`](editors/vscode/README.md): VS Code: syntax highlighting, folding of the blocks, and Format Document through the formatter of the language, that of an installed AIL or of a checkout. Plain JavaScript, nothing to build; its README says how to install it
 
 - [`mcp/`](mcp/README.md): a Model Context Protocol server in AIL, tools over the stdio transport, for a program that is to be asked by a coding agent; a program reads it as `ail-extensions:mcp/src/mcp.aiw`
 

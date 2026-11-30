@@ -1,6 +1,6 @@
 ---
 title: Modules and the link to the main repository
-last-verified: 2026-11-22
+last-verified: 2026-11-30
 sources: [conversation 2026-11-21, conversation 2026-11-22 (in the aildb repository), Makefile, Ailfile, tools/check.sh]
 status: current
 ---
@@ -44,6 +44,12 @@ line `ail` of `Ailfile`, fetched once.
 - **0.1.1, with AIL** (user, 2026-11-22: "migrate all to the version 0.1.1", the line `ail`
   and the version of each package): the manifest is `version 0.1.1` and `ail 0.1.1`, and
   the tag `v0.1.1` is what a program now names. The tag `v0.1.0` stays, with `ail 0.1.0`.
+
+- **0.1.3, for AIL 0.2.6** (user, 2026-11-30): the line `ail` went from 0.2.0 to 0.2.6 with
+  the work that brought the extension for VS Code to that version, and the version of the
+  package to 0.1.3, asked for by the user because the manifest names another AIL; `mcp/`
+  and `pdf/` are as in 0.1.2 and pass their tests with the release 0.2.6. The tag `v0.1.3`
+  is the user's to give.
 
 ## Gotchas
 - The version of the line `ail` must be a tag `v<version>` of the published repository, or
