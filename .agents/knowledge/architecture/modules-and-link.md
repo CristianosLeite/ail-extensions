@@ -58,6 +58,10 @@ line `ail` of `Ailfile`, fetched once.
   changed that this repository repeats: not `tools/lib/dent.aiw`, not `cli/`, not
   `docs/cli.md`; only the row of `box2` and its section of the reference.
 
+- **0.1.3 is released** (user, 2026-11-30: "merge and publish v0.1.3"): the tag `v0.1.3` is
+  on the merge of the pull request 8 into `main`, a tag and no release of GitHub, as the
+  three before it. Its manifest asks for `ail 0.2.7`.
+
 ## Gotchas
 - The version of the line `ail` must be a tag `v<version>` of the published repository, or
   the fetch of `make check` fails; a checkout can always be named.
