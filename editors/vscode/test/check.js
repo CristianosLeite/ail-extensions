@@ -14,7 +14,12 @@
 //   - a first word with = or an operator and = behind it must be a
 //     variable, also when it is spelled like a statement;
 //   - the bytes from a # outside a string to the end of the line must be
-//     a comment, and the bytes of a string a string.
+//     a comment, and the bytes of a string a string;
+//   - a word of the code, what blanks and parentheses are around, that
+//     is a number by "Integers" and "Float literals" of docs/language.md
+//     must be a number in each of its columns, and no other word in all
+//     of its own, so that 2.5e-3 is one number and 1e5 is none. The line
+//     of a use is left out: it has its path and nothing else.
 // And the blocks that folds() of extension.js gives must be those of the
 // depths that build/tools/indent gives the lines.
 'use strict';
@@ -56,6 +61,12 @@ function statements() {
   }
   return out;
 }
+
+// a number as docs/language.md has it: a decimal or a hexadecimal
+// integer, or digits, a dot and digits with an exponent or none, a minus
+// right before either. One that is too big for 64 bits is spelled as a
+// number and is coloured as one
+const NUMBER = /^-?(0x[0-9a-fA-F]+|[0-9]+(\.[0-9]+([eE][+-]?[0-9]+)?)?)$/;
 
 // the columns of a line that are a comment and those that are a string,
 // s saying whether the line starts inside a string: [mask, s at the end].
@@ -127,8 +138,10 @@ async function main() {
   };
   // lines that no source of the repository has, checked like one: a use
   // whose path ends with a backslash, with a comment behind it, and the
-  // statement after it
-  const own = 'use "a\\" # the path is a and a backslash\nif x\n\tsys 60 "b\\"" # a comment\nend\n';
+  // statement after it; and the float literals of the reference, with
+  // three words that are none
+  const own = 'use "a\\" # the path is a and a backslash\nif x\n\tsys 60 "b\\"" # a comment\nend\n'
+    + 'fadd 1.5 -0.25 as x\nfmul 2.5e-3 6.02214076E23 as y\nset (1.0e+5) as z\nset 1. .5 1e5 as w\n';
   for (const f of ['(lines of check.js)', ...files]) {
     // bytes as characters, so that a column is a byte
     const text = f.startsWith('(') ? own : fs.readFileSync(f).toString('latin1');
@@ -151,6 +164,15 @@ async function main() {
         if (mask[c] === 'c' && !scope[c].includes('comment.')) { say(f, i, `column ${c + 1} of a comment is ${scope[c] || 'nothing'}`); break; }
         if (mask[c] === 's' && !scope[c].includes('string.')) { say(f, i, `column ${c + 1} of a string is ${scope[c] || 'nothing'}`); break; }
         if (mask[c] === '' && /comment\.|string\./.test(scope[c])) { say(f, i, `column ${c + 1} is ${scope[c]} and is code`); break; }
+      }
+      for (const w of /^[ \t]*use[ \t]/.test(line) ? [] : line.matchAll(/[^ \t\r()]+/g)) {
+        const cols = [...w[0]].map((_, k) => w.index + k);
+        if (cols.some((c) => mask[c] !== '')) continue;
+        const n = cols.filter((c) => scope[c].includes('constant.numeric')).length;
+        if (NUMBER.test(w[0]) ? n < cols.length : n === cols.length) {
+          say(f, i, `${w[0]} is ${NUMBER.test(w[0]) ? 'a number' : 'no number'} and ${n} of its columns are one`);
+          break;
+        }
       }
       if (began) continue;
       const m = /^[ \t]*([a-z][a-z0-9_]*)(.?)(.?)(.?)/.exec(line);
