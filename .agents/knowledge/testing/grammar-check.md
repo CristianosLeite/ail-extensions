@@ -49,6 +49,13 @@ sources, 68968 lines, 94 statements, 0 wrong.
   directories (an AIL without a formatter inside one with, a directory with no manifest
   inside an AIL) and a folder with a link to the command for no `PATH` and an empty one;
   24 cases. Which formatter the command takes from `PATH` is still not asked of it.
+- After the third review the trees have a link from a folder into an installation, for a
+  path of `PATH` and one of `AIL_HOME` with `..` behind it (26 cases), and what the function
+  gives is compared as the system resolves it. A directory whose `Ailfile` is a pipe
+  (`mkfifo`) is asked for in a process of its own with 10 seconds, so that a read that
+  waits is a wrong line and not a check that never ends. Each of the three put back was
+  named. By hand with the release 0.2.7: `/bin/sh` and `ail fmt --check` take the
+  installation for both paths, as the function does.
 
 ## What it found
 - Its first run, in the main repository, found 579 lines wrong: `sys` before a number, and

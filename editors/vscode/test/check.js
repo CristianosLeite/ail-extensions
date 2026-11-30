@@ -233,6 +233,15 @@ function places() {
     mf('mal', 'Ailfile');
     prog('mal', 'build', 'ailc');
     const mal = prog('mal', 'build', 'tools', 'indent');
+    // a folder with a link into the installation, to a directory beside
+    // bin: link/.. is the installation, not the folder
+    fs.mkdirSync(path.join(t, 'inst', 'current'));
+    fs.mkdirSync(path.join(t, 'ws5'));
+    fs.symlinkSync(path.join(t, 'inst', 'current'), path.join(t, 'ws5', 'link'));
+    // an AIL whose manifest is a pipe that nobody writes to
+    prog('pipe', 'ailc');
+    prog('pipe', 'indent');
+    execFileSync('mkfifo', [path.join(t, 'pipe', 'Ailfile')]);
     // a folder with a link to the command of the installation
     fs.mkdirSync(path.join(t, 'ws4'));
     fs.symlinkSync(path.join(t, 'inst', 'bin', 'ail'), path.join(t, 'ws4', 'ail'));
@@ -263,6 +272,8 @@ function places() {
       ['AIL_HOME with no manifest', '', ws, { AIL_HOME: path.join(t, 'mal', 'lib', 'ail'), PATH: bin('inst') }, 'linux', null],
       ['no PATH and the command in the folder', '', path.join(t, 'ws4'), {}, 'linux', null],
       ['an empty PATH and the command in the folder', '', path.join(t, 'ws4'), { PATH: '' }, 'linux', ins],
+      ['an entry of PATH with .. behind a link', '', path.join(t, 'ws5'), { PATH: 'link/../bin' }, 'linux', ins],
+      ['AIL_HOME with .. behind a link', '', path.join(t, 'ws5'), { AIL_HOME: 'link/../lib/ail' }, 'linux', ins],
       ['a formatter that no AIL is around', '', ws, { PATH: bin('stray') }, 'linux', null],
       ['a file ail that is no program', '', ws, { PATH: `${path.join(t, 'data')}:${bin('inst')}` }, 'linux', ins],
       ['an entry of PATH under the folder', '', path.join(t, 'ws2'), { PATH: 'vendor/bin' }, 'linux', ven],
@@ -280,9 +291,24 @@ function places() {
       ['no .exe on Windows', '', ws, { Path: bin('inst') }, 'win32', null],
       ['the checkout of AIL', '', root, {}, process.platform, path.join(root, 'build', 'tools', 'indent')],
     ];
+    // what is there is compared as the system has it, a .. behind a
+    // link followed; the trees are made of no link but those named
+    const real = (p) => {
+      try { return fs.realpathSync.native(p); } catch (e) { return p && path.normalize(p); }
+    };
     for (const [name, set, cwd, env, platform, want] of cases) {
       const got = ext.formatter(set, cwd, env, platform);
-      if ((got && path.normalize(got)) !== want) out.push(`the formatter for ${name} is ${got}, not ${want}`);
+      if (real(got) !== want) out.push(`the formatter for ${name} is ${got}, not ${want}`);
+    }
+    // in a process of its own, which is ended if the manifest is read
+    // and the read waits
+    try {
+      const code = `const e = require(${JSON.stringify(path.join(__dirname, '..', 'extension.js'))});`
+        + `console.log(JSON.stringify(e.formatter('', ${JSON.stringify(ws)}, { AIL_HOME: ${JSON.stringify(path.join(t, 'pipe'))} }, 'linux')));`;
+      const got = execFileSync(process.execPath, ['-e', code], { timeout: 10000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).toString().trim();
+      if (got !== 'null') out.push(`the formatter for AIL_HOME with a pipe as its manifest is ${got}, not null`);
+    } catch (e) {
+      out.push(`the formatter for AIL_HOME with a pipe as its manifest: ${e.code === 'ETIMEDOUT' || e.signal ? 'no end in 10 seconds' : e.message}`);
     }
   } finally {
     fs.rmSync(t, { recursive: true, force: true });

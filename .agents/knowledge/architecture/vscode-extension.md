@@ -49,6 +49,17 @@ JavaScript with no build step and no dependency.
 - **No `PATH` is no command** (same review): a `PATH` that is not set was read as an empty
   one, which on Unix names the folder, so a link `ail` in the workspace was followed where
   `sh` finds no command.
+- **A path is the system's to follow** (third review of the pull request 8, 2026-11-30):
+  with `PATH=link/../bin`, `link` leading into an installation, `sh` finds the command of
+  the installation, and the function looked in `bin` of the folder, since `path.resolve`
+  takes `link/..` away before the system sees it. On Unix `formatter` now joins a path of
+  `PATH` or of `AIL_HOME` to the folder with a `/` and nothing else (`under`, `from`), and
+  asks the system for the place of the command with `fs.realpathSync.native`: the
+  `realpathSync` of Node puts the path in order first, as `path.join` does. What it gives
+  may so have a `..` in it. On Windows a `..` is taken from the text, and `path` is used.
+- **The manifest is read only if it is a file** (same review): the read that took the
+  place of the test for a file would wait for the end of a pipe named `Ailfile` and hold
+  the process of the extensions.
 - **What the lookup leaves out**: whether a file of Windows may be run is not asked, and
   `PATHEXT` is not read: the command there is `ail.exe`.
 - **The version of the extension is that of the AIL it was last brought to** (user,

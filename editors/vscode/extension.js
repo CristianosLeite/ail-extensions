@@ -125,28 +125,36 @@ function manifest(text) {
 // the compiler as ailc or as build/ailc, is the one, also when it has no
 // formatter, which is indent or build/tools/indent there. On Windows a
 // program may have .exe after its name. With no PATH there is no command.
+// A path of PATH or of AIL_HOME is given to the system as it is written,
+// behind the folder if it does not start at the root: on Unix a .. behind
+// a link is the directory above where the link leads, which a path put
+// in order here would miss. The result may so have a .. in it.
 function formatter(set, cwd, env, platform) {
   if (set) return path.resolve(cwd, set);
   const win = platform === 'win32';
+  const under = (d, ...p) => (win ? path.join(d, ...p) : [d, ...p].join('/'));
+  const from = (d) => (win ? path.resolve(cwd, d) : d === '' ? cwd : d[0] === '/' ? d : cwd + '/' + d);
   const isfile = (p) => {
     try { return fs.statSync(p).isFile(); } catch (e) { return false; }
   };
   // a program at a path, as tlprog has it: the path, or null
   const prog = (...p) => {
-    const f = path.join(...p);
+    const f = under(...p);
     return isfile(f) ? f : win && isfile(f + '.exe') ? f + '.exe' : null;
   };
   const indentof = (h) => prog(h, 'indent') || prog(h, 'build', 'tools', 'indent');
   const ishome = (h) => {
+    // a file and nothing else: the read of a pipe would wait for its end
+    if (!isfile(under(h, 'Ailfile'))) return false;
     let text;
     // bytes as characters, as the check reads a source
-    try { text = fs.readFileSync(path.join(h, 'Ailfile')).toString('latin1'); } catch (e) { return false; }
+    try { text = fs.readFileSync(under(h, 'Ailfile')).toString('latin1'); } catch (e) { return false; }
     return manifest(text) && !!(prog(h, 'ailc') || prog(h, 'build', 'ailc'));
   };
   const own = prog(cwd, 'build', 'tools', 'indent');
   if (own) return own;
   if (env.AIL_HOME) {
-    const h = path.resolve(cwd, env.AIL_HOME);
+    const h = from(env.AIL_HOME);
     return ishome(h) ? indentof(h) : null;
   }
   // the command as a shell finds it: the first file of that name in a
@@ -156,14 +164,15 @@ function formatter(set, cwd, env, platform) {
   if (key === undefined) return null;
   for (const d of env[key].split(win ? ';' : ':')) {
     if (!d && win) continue;
-    const cmd = path.resolve(cwd, d, win ? 'ail.exe' : 'ail');
+    const cmd = under(from(d), win ? 'ail.exe' : 'ail');
     if (!isfile(cmd)) continue;
     if (!win) {
       try { fs.accessSync(cmd, fs.constants.X_OK); } catch (e) { continue; }
     }
     // the command looks from where its file is, not from a link to it
     let dir;
-    try { dir = path.dirname(fs.realpathSync(cmd)); } catch (e) { return null; }
+    // by the system: the realpath of Node puts the path in order first
+    try { dir = path.dirname(fs.realpathSync.native(cmd)); } catch (e) { return null; }
     for (const h of [path.join(dir, '..', 'lib', 'ail'), path.join(dir, '..')]) {
       if (ishome(h)) return indentof(h);
     }
