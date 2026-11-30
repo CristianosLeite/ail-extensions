@@ -51,6 +51,13 @@ line `ail` of `Ailfile`, fetched once.
   and `pdf/` are as in 0.1.2 and pass their tests with the release 0.2.6. The tag `v0.1.3`
   is the user's to give.
 
+- **AIL 0.2.7 the same day** (user, 2026-11-30, once its tag was published): the line `ail`
+  is 0.2.7, the release that has `box2`, and the extension 0.2.7. The package stays 0.1.3
+  (agent, said to the user beforehand): no tag `v0.1.3` was given between the two, so no
+  manifest with `ail 0.2.6` is named by anyone. Between the two versions of AIL nothing
+  changed that this repository repeats: not `tools/lib/dent.aiw`, not `cli/`, not
+  `docs/cli.md`; only the row of `box2` and its section of the reference.
+
 ## Gotchas
 - The version of the line `ail` must be a tag `v<version>` of the published repository, or
   the fetch of `make check` fails; a checkout can always be named.

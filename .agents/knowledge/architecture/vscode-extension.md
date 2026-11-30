@@ -52,7 +52,7 @@ JavaScript with no build step and no dependency.
 - **What the lookup leaves out**: whether a file of Windows may be run is not asked, and
   `PATHEXT` is not read: the command there is `ail.exe`.
 - **The version of the extension is that of the AIL it was last brought to** (user,
-  2026-11-30: 0.2.6), not the version of the package in `Ailfile`.
+  2026-11-30: 0.2.6, and 0.2.7 the same day), not the version of the package in `Ailfile`.
 - **Folding repeats two rules of `tools/lib/dent.aiw`** (`dtkind`, `dtstrend`) in
   `extension.js`, since folding must work without the tool. The check compares the folds with
   the tool on every source.

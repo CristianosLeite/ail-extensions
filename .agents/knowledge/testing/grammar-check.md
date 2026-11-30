@@ -10,7 +10,8 @@ status: current
 using the runtime and the libraries of an installed VS Code and no window, and compares the
 folds with the formatter. On 2026-11-21, against revision b8a090e linked as a checkout, it
 reported 1207 sources, 44010 lines, 87 statements, 0 wrong; on 2026-11-30, against the tag
-`v0.2.6`, 1407 sources, 68544 lines, 93 statements, 0 wrong.
+`v0.2.6`, 1407 sources, 68544 lines, 93 statements, 0 wrong, and against `v0.2.7` 1411
+sources, 68968 lines, 94 statements, 0 wrong.
 
 ## Decisions
 - **The editor's own libraries** (`vscode-textmate`, `vscode-oniguruma`, through

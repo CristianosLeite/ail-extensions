@@ -10,7 +10,7 @@ The extension is plain JavaScript and has nothing to build or install
 besides itself. From the top of this repository:
 
 ```
-ln -s "$PWD/editors/vscode" ~/.vscode/extensions/ail.ail-0.2.6
+ln -s "$PWD/editors/vscode" ~/.vscode/extensions/ail.ail-0.2.7
 ```
 
 Restart VS Code after that. Format Document needs AIL: an installed one

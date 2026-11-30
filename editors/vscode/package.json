@@ -2,7 +2,7 @@
   "name": "ail",
   "displayName": "AIL",
   "description": "AIL sources (.aiw): syntax highlighting, block folding and formatting with the formatter of AIL",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "publisher": "ail",
   "license": "MIT",
   "engines": { "vscode": "^1.75.0" },
