@@ -5,7 +5,7 @@ Extensions for [AIL](https://github.com/CristianosLeite/ail), a programming lang
 ## Modules
 
 - `editors/`: support for AIL sources (`.aiw`) in editors, one directory an editor
-  - [`editors/vscode/`](editors/vscode/README.md): VS Code: syntax highlighting, folding of the blocks, and Format Document through the formatter of the language. Plain JavaScript, nothing to build; its README says how to install it
+  - [`editors/vscode/`](editors/vscode/README.md): VS Code: syntax highlighting, folding of the blocks, and Format Document through the formatter of the language, that of an installed AIL or of a checkout. Plain JavaScript, nothing to build; its README says how to install it
 
 - [`mcp/`](mcp/README.md): a Model Context Protocol server in AIL, tools over the stdio transport, for a program that is to be asked by a coding agent; a program reads it as `ail-extensions:mcp/src/mcp.aiw`
 
@@ -21,7 +21,7 @@ make AIL=../ail/build/ail check    # both with the command, and the sources, of 
 
 The repository is a package of AIL: `Ailfile` has its name, its version and the version of AIL it needs, and the command `ail` of AIL runs its tests (`ail test`, `ail fmt --check`). A program that uses a module written in AIL names the package as a dependency and reads a file of it, as `use "ail-extensions:mcp/src/mcp.aiw"`.
 
-The check of the editors compares an extension with the language itself, so it reads the sources of AIL: every `.aiw` file there, the statements of its compiler and its formatter. They are those of the checkout whose command `AIL` names, or of the directory `AILSRC`; without either, `make check` fetches the version of AIL that `Ailfile` asks for, the tag `v<version>` of the published repository, once into `build/`. It needs x86-64 Linux, `git`, what AIL needs to build its compiler (`curl` or `gh` once, for the seed) and an installed VS Code, whose own runtime and libraries colour the sources; `CODE=<program>` names it where it is not found. Using an extension needs none of that.
+The check of the editors compares an extension with the language itself, so it reads the sources of AIL: every `.aiw` file there, the statements of its compiler, its formatter and its command `ail`, the last two built there. They are those of the checkout whose command `AIL` names, or of the directory `AILSRC`; without either, `make check` fetches the version of AIL that `Ailfile` asks for, the tag `v<version>` of the published repository, once into `build/`. It needs x86-64 Linux, `git`, what AIL needs to build its compiler (`curl` or `gh` once, for the seed) and an installed VS Code, whose own runtime and libraries colour the sources; `CODE=<program>` names it where it is not found. Using an extension needs none of that.
 
 ## Layout
 

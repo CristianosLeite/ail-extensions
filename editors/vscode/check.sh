@@ -19,7 +19,7 @@ fi
 [ -n "$code" ] || { echo "check.sh: no VS Code found; set CODE to its program" >&2; exit 1; }
 top=$PWD
 src=${AILSRC:-}
-[ -n "$src" ] && [ -x "$src/build/tools/indent" ] || { echo "check.sh: no build/tools/indent in the checkout of AIL that AILSRC names; run make check" >&2; exit 1; }
+[ -n "$src" ] && [ -x "$src/build/tools/indent" ] && [ -x "$src/build/ail" ] || { echo "check.sh: no build/tools/indent and build/ail in the checkout of AIL that AILSRC names; run make check" >&2; exit 1; }
 cd "$src" || exit 1
 git ls-files -z '*.aiw' |
     ELECTRON_RUN_AS_NODE=1 xargs -0 "$code" "$top/editors/vscode/test/check.js" "$(dirname "$code")/resources/app"
