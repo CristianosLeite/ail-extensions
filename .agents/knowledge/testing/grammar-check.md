@@ -28,7 +28,15 @@ reported 1207 sources, 44010 lines, 87 statements, 0 wrong; on 2026-11-30, again
 - **The lookup of the formatter is checked on made trees** (2026-11-30): `places` of
   `check.js` makes an installation, a checkout, a link to a command and a tree with `.exe`
   in a temporary directory and compares what `formatter` gives. That holds the function to
-  the layout as this repository read it in `docs/cli.md`, not to the command `ail`.
+  the layout as this repository read it in `docs/cli.md`, not to the command `ail`. The
+  review of the pull request 8 found two cases the first trees did not have, since their
+  files `ail` were not programs and every directory with a formatter was a whole AIL: the
+  trees now have programs that may be run, an AIL without a formatter beside a file named
+  like one, a formatter with no AIL around it, a file `ail` that is no program, and entries
+  of `PATH` under the folder and with no name; 20 cases. Each of the four faults put back
+  into the function is named by the check. By hand on 2026-11-30, with the release 0.2.6:
+  where `ail fmt` says `this AIL has no formatter` the function gives none, and where `sh`
+  finds the installation behind a file that may not be run the function does too.
 
 ## What it found
 - Its first run, in the main repository, found 579 lines wrong: `sys` before a number, and

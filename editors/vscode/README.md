@@ -31,9 +31,12 @@ workspace folder of the file, if it is there, so a checkout of AIL is
 formatted by its own formatter; else that of the AIL the command `ail`
 would use, found as `docs/cli.md` of AIL says under "Where AIL is": in
 the directory the variable `AIL_HOME` names, if it is set, and else
-from the command `ail` on `PATH`, `../lib/ail/indent` for an
-installation and `../build/tools/indent` for a checkout. On Windows
-each name ends in `.exe`. Folding and highlighting need no tool.
+from the command `ail` that a shell would start in that folder,
+`../lib/ail` for an installation and `..` for a checkout. The first of
+them that is AIL, with its `Ailfile` and its compiler, is the one, and
+its formatter is `indent` or `build/tools/indent` there; if it has
+none, Format Document says so and takes no other. On Windows a
+program may have `.exe` after its name. Folding and highlighting need no tool.
 
 The rules of a line (which word opens a block, when a line is inside a
 string) are those of `tools/lib/dent.aiw` of the AIL repository, written

@@ -63,39 +63,52 @@ function folds(lines) {
 // The path of the formatter for a file whose folder is cwd, or null if
 // there is none: what the setting ail.indentPath names, there or not; else
 // build/tools/indent of the folder, which a checkout of AIL has; else the
-// formatter of the AIL that the command ail of PATH would find, as
-// "Where AIL is" of docs/cli.md of AIL has it (tlfind of cli/tool.aiw):
-// the directory AIL_HOME names and no other if it is set, else ../lib/ail
-// from the directory of the command, where an installation has it, then
-// .., a checkout with the command in build/. Such a directory has the
-// formatter as indent or as build/tools/indent, on Windows with .exe.
+// formatter of the AIL that the command ail would find if a shell started
+// it in the folder, as "Where AIL is" of docs/cli.md of AIL has it (tlfind
+// and tlhomeat of cli/tool.aiw): the directory AIL_HOME names and no other
+// if it is set, else ../lib/ail from the directory of the command, where
+// an installation has it, then .., a checkout with the command in build/.
+// The first of them that is AIL, with an Ailfile and the compiler as ailc
+// or as build/ailc, is the one, also when it has no formatter, which is
+// indent or build/tools/indent there. On Windows a program may have .exe
+// after its name. The manifest is not read here: a file is enough.
 function formatter(set, cwd, env, platform) {
   if (set) return path.resolve(cwd, set);
   const win = platform === 'win32';
-  const exe = win ? '.exe' : '';
   const isfile = (p) => {
     try { return fs.statSync(p).isFile(); } catch (e) { return false; }
   };
-  const own = path.join(cwd, 'build', 'tools', 'indent' + exe);
-  if (isfile(own)) return own;
-  const homes = [];
+  // a program at a path, as tlprog has it: the path, or null
+  const prog = (...p) => {
+    const f = path.join(...p);
+    return isfile(f) ? f : win && isfile(f + '.exe') ? f + '.exe' : null;
+  };
+  const indentof = (h) => prog(h, 'indent') || prog(h, 'build', 'tools', 'indent');
+  const ishome = (h) => isfile(path.join(h, 'Ailfile')) && !!(prog(h, 'ailc') || prog(h, 'build', 'ailc'));
+  const own = prog(cwd, 'build', 'tools', 'indent');
+  if (own) return own;
   if (env.AIL_HOME) {
-    homes.push(path.resolve(cwd, env.AIL_HOME));
-  } else {
-    const key = Object.keys(env).find((k) => (win ? k.toUpperCase() : k) === 'PATH');
-    for (const d of (key ? env[key] : '').split(win ? ';' : ':')) {
-      if (!d || !isfile(path.join(d, 'ail' + exe))) continue;
-      // the command looks from where its file is, not from a link to it
-      let dir;
-      try { dir = path.dirname(fs.realpathSync(path.join(d, 'ail' + exe))); } catch (e) { continue; }
-      homes.push(path.join(dir, '..', 'lib', 'ail'), path.join(dir, '..'));
-      break;
-    }
+    const h = path.resolve(cwd, env.AIL_HOME);
+    return ishome(h) ? indentof(h) : null;
   }
-  for (const h of homes) {
-    for (const p of [path.join(h, 'indent' + exe), path.join(h, 'build', 'tools', 'indent' + exe)]) {
-      if (isfile(p)) return p;
+  // the command as a shell finds it: the first file of that name in a
+  // directory of PATH that may be run; on Unix an entry with no name is
+  // the directory the shell is in, and one that starts there is under it
+  const key = Object.keys(env).find((k) => (win ? k.toUpperCase() : k) === 'PATH');
+  for (const d of (key ? env[key] : '').split(win ? ';' : ':')) {
+    if (!d && win) continue;
+    const cmd = path.resolve(cwd, d, win ? 'ail.exe' : 'ail');
+    if (!isfile(cmd)) continue;
+    if (!win) {
+      try { fs.accessSync(cmd, fs.constants.X_OK); } catch (e) { continue; }
     }
+    // the command looks from where its file is, not from a link to it
+    let dir;
+    try { dir = path.dirname(fs.realpathSync(cmd)); } catch (e) { return null; }
+    for (const h of [path.join(dir, '..', 'lib', 'ail'), path.join(dir, '..')]) {
+      if (ishome(h)) return indentof(h);
+    }
+    return null;
   }
   return null;
 }

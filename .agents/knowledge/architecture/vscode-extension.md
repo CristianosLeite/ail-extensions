@@ -28,9 +28,20 @@ JavaScript with no build step and no dependency.
   from the real place of `ail` on `PATH`, `../lib/ail` and then `..`; `indent` or
   `build/tools/indent` there, with `.exe` on Windows. `ail fmt` is not run: it formats the
   files of a package, and the editor has text that may not be saved.
-- **What the lookup leaves out**: the command takes a directory as AIL only if it has an
-  `Ailfile` with a version and a compiler; the extension asks only whether the formatter is
-  there. Only the first `ail` of `PATH` is looked at, as a shell would run only that one.
+- **The AIL is chosen first, then its formatter** (review of the pull request 8,
+  2026-11-30): the first form looked for a file `indent` in `../lib/ail` and then in `..`,
+  so with an installation that had no formatter and a file of that name at `..` it took the
+  file, where `ail fmt` of 0.2.6 says `this AIL has no formatter`. `formatter` now takes the
+  first directory that is AIL as `tlhomeat` has it, an `Ailfile` and the compiler as `ailc`
+  or `build/ailc`, and its formatter or none.
+- **The command is the one a shell would start in the folder** (same review): the first
+  form stopped at any file named `ail`, took an entry of `PATH` that is no full path from
+  the directory of the editor's process and skipped an entry with no name. It is now the
+  first file that may be run, with such an entry taken from the workspace folder and, on
+  Unix, an entry with no name the folder itself.
+- **What the lookup leaves out**: the manifest is not read as the command reads it; that
+  `Ailfile` is a file is enough. Whether a file of Windows may be run is not asked, and
+  `PATHEXT` is not read: the command there is `ail.exe`.
 - **The version of the extension is that of the AIL it was last brought to** (user,
   2026-11-30: 0.2.6), not the version of the package in `Ailfile`.
 - **Folding repeats two rules of `tools/lib/dent.aiw`** (`dtkind`, `dtstrend`) in

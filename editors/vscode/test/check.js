@@ -26,7 +26,9 @@
 // Last, formatter() of extension.js must find the formatter in trees made
 // here as docs/cli.md of AIL lays them out: an installation, a checkout,
 // the directory of AIL_HOME, the setting, and none; and in the checkout
-// itself. The command ail is not asked where it finds its own.
+// itself: the command as a shell finds it in PATH, and the first
+// directory that is AIL, with or without a formatter. The command ail
+// is not asked where it finds its own.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -132,32 +134,68 @@ function places() {
     fs.writeFileSync(f, '');
     return f;
   };
+  // a program, which may be run
+  const prog = (...p) => {
+    const f = file(...p);
+    fs.chmodSync(f, 0o755);
+    return f;
+  };
+  // AIL as an installation has it under a prefix, and as a checkout
+  const inst = (d, exe) => {
+    prog(d, 'bin', 'ail' + exe);
+    file(d, 'lib', 'ail', 'Ailfile');
+    prog(d, 'lib', 'ail', 'ailc' + exe);
+  };
   try {
-    file('inst', 'bin', 'ail');
-    const inst = file('inst', 'lib', 'ail', 'indent');
-    file('co', 'build', 'ail');
-    const co = file('co', 'build', 'tools', 'indent');
-    file('win', 'bin', 'ail.exe');
-    const win = file('win', 'lib', 'ail', 'indent.exe');
-    file('bare', 'bin', 'ail');
+    inst('inst', '');
+    const ins = prog('inst', 'lib', 'ail', 'indent');
+    prog('co', 'build', 'ail');
+    file('co', 'Ailfile');
+    prog('co', 'build', 'ailc');
+    const co = prog('co', 'build', 'tools', 'indent');
+    inst('win', '.exe');
+    const win = prog('win', 'lib', 'ail', 'indent.exe');
+    // an installation without a formatter, and a file named like one
+    // where a checkout would have its own
+    inst('bare', '');
+    prog('bare', 'build', 'tools', 'indent');
+    // a formatter with no AIL around it
+    prog('stray', 'bin', 'ail');
+    prog('stray', 'lib', 'ail', 'indent');
+    // a file named ail that is no program
+    file('data', 'ail');
+    // a folder with an installation under it
+    inst(path.join('ws2', 'vendor'), '');
+    const ven = prog('ws2', 'vendor', 'lib', 'ail', 'indent');
+    // a folder that has the command, the build/ of a checkout
+    prog('ws3', 'build', 'ail');
+    file('ws3', 'Ailfile');
+    prog('ws3', 'build', 'ailc');
+    const here = prog('ws3', 'build', 'tools', 'indent');
     fs.mkdirSync(path.join(t, 'ws'));
     fs.mkdirSync(path.join(t, 'link'));
     fs.symlinkSync(path.join(t, 'inst', 'bin', 'ail'), path.join(t, 'link', 'ail'));
     const ws = path.join(t, 'ws');
     const bin = (d) => path.join(t, d, 'bin');
     const cases = [
-      ['an installation on PATH', '', ws, { PATH: `/nowhere:${bin('inst')}` }, 'linux', inst],
-      ['a link to its command on PATH', '', ws, { PATH: path.join(t, 'link') }, 'linux', inst],
+      ['an installation on PATH', '', ws, { PATH: `/nowhere:${bin('inst')}` }, 'linux', ins],
+      ['a link to its command on PATH', '', ws, { PATH: path.join(t, 'link') }, 'linux', ins],
       ['a checkout on PATH', '', ws, { PATH: path.join(t, 'co', 'build') }, 'linux', co],
-      ['the first ail of PATH alone', '', ws, { PATH: `${bin('bare')}:${bin('inst')}` }, 'linux', null],
+      ['an installation without a formatter', '', ws, { PATH: `${bin('bare')}:${bin('inst')}` }, 'linux', null],
+      ['a formatter that no AIL is around', '', ws, { PATH: bin('stray') }, 'linux', null],
+      ['a file ail that is no program', '', ws, { PATH: `${path.join(t, 'data')}:${bin('inst')}` }, 'linux', ins],
+      ['an entry of PATH under the folder', '', path.join(t, 'ws2'), { PATH: 'vendor/bin' }, 'linux', ven],
+      ['an entry of PATH with no name', '', path.join(t, 'ws3', 'build'), { PATH: `/nowhere::${bin('inst')}` }, 'linux', here],
       ['the folder is a checkout', '', path.join(t, 'co'), { PATH: bin('inst') }, 'linux', co],
-      ['AIL_HOME before PATH', '', ws, { AIL_HOME: path.join(t, 'inst', 'lib', 'ail'), PATH: path.join(t, 'co', 'build') }, 'linux', inst],
+      ['AIL_HOME before PATH', '', ws, { AIL_HOME: path.join(t, 'inst', 'lib', 'ail'), PATH: path.join(t, 'co', 'build') }, 'linux', ins],
       ['AIL_HOME of a checkout', '', ws, { AIL_HOME: path.join(t, 'co') }, 'linux', co],
-      ['AIL_HOME without a formatter', '', ws, { AIL_HOME: ws, PATH: bin('inst') }, 'linux', null],
+      ['AIL_HOME under the folder', '', path.join(t, 'ws2'), { AIL_HOME: 'vendor/lib/ail' }, 'linux', ven],
+      ['AIL_HOME that is no AIL', '', ws, { AIL_HOME: path.join(t, 'stray', 'lib', 'ail'), PATH: bin('inst') }, 'linux', null],
+      ['AIL_HOME without a formatter', '', ws, { AIL_HOME: path.join(t, 'bare', 'lib', 'ail'), PATH: bin('inst') }, 'linux', null],
       ['the setting', 'x/indent', path.join(t, 'co'), { PATH: bin('inst') }, 'linux', path.join(t, 'co', 'x', 'indent')],
       ['no AIL', '', ws, { PATH: '/nowhere' }, 'linux', null],
       ['no PATH', '', ws, {}, 'linux', null],
-      ['Windows', '', ws, { Path: `C:\\nowhere;${bin('win')}` }, 'win32', win],
+      ['Windows', '', ws, { Path: `C:\\nowhere;;${bin('win')}` }, 'win32', win],
       ['no .exe on Windows', '', ws, { Path: bin('inst') }, 'win32', null],
       ['the checkout of AIL', '', root, {}, process.platform, path.join(root, 'build', 'tools', 'indent')],
     ];
