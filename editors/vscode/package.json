@@ -1,8 +1,8 @@
 {
   "name": "ail",
   "displayName": "AIL",
-  "description": "AIL sources (.aiw): syntax highlighting, block folding and formatting with build/tools/indent",
-  "version": "0.2.0",
+  "description": "AIL sources (.aiw): syntax highlighting, block folding and formatting with the formatter of AIL",
+  "version": "0.2.6",
   "publisher": "ail",
   "license": "MIT",
   "engines": { "vscode": "^1.75.0" },
@@ -25,9 +25,9 @@
       "properties": {
         "ail.indentPath": {
           "type": "string",
-          "default": "build/tools/indent",
+          "default": "",
           "scope": "machine-overridable",
-          "description": "The formatter, build/tools/indent of the AIL repository (make tools builds it). A relative path starts at the workspace folder of the file."
+          "description": "The formatter of AIL, the program indent. A relative path starts at the workspace folder of the file. Empty: build/tools/indent of that folder if it is there (a checkout of AIL, where make tools builds it), else the formatter of the installed AIL, found from AIL_HOME or from the command ail on PATH."
         }
       }
     },

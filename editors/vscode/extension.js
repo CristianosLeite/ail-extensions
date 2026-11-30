@@ -1,7 +1,8 @@
-// The AIL extension: formatting through build/tools/indent and folding of
-// blocks. Plain JavaScript, loaded as it is; nothing to build.
+// The AIL extension: formatting through the formatter of AIL and folding
+// of blocks. Plain JavaScript, loaded as it is; nothing to build.
 'use strict';
 const cp = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
 const OPENERS = new Set(['fn', 'async', 'while', 'if', 'ifz', 'ifeq', 'ifne', 'iflt',
@@ -59,13 +60,53 @@ function folds(lines) {
   return out;
 }
 
+// The path of the formatter for a file whose folder is cwd, or null if
+// there is none: what the setting ail.indentPath names, there or not; else
+// build/tools/indent of the folder, which a checkout of AIL has; else the
+// formatter of the AIL that the command ail of PATH would find, as
+// "Where AIL is" of docs/cli.md of AIL has it (tlfind of cli/tool.aiw):
+// the directory AIL_HOME names and no other if it is set, else ../lib/ail
+// from the directory of the command, where an installation has it, then
+// .., a checkout with the command in build/. Such a directory has the
+// formatter as indent or as build/tools/indent, on Windows with .exe.
+function formatter(set, cwd, env, platform) {
+  if (set) return path.resolve(cwd, set);
+  const win = platform === 'win32';
+  const exe = win ? '.exe' : '';
+  const isfile = (p) => {
+    try { return fs.statSync(p).isFile(); } catch (e) { return false; }
+  };
+  const own = path.join(cwd, 'build', 'tools', 'indent' + exe);
+  if (isfile(own)) return own;
+  const homes = [];
+  if (env.AIL_HOME) {
+    homes.push(path.resolve(cwd, env.AIL_HOME));
+  } else {
+    const key = Object.keys(env).find((k) => (win ? k.toUpperCase() : k) === 'PATH');
+    for (const d of (key ? env[key] : '').split(win ? ';' : ':')) {
+      if (!d || !isfile(path.join(d, 'ail' + exe))) continue;
+      // the command looks from where its file is, not from a link to it
+      let dir;
+      try { dir = path.dirname(fs.realpathSync(path.join(d, 'ail' + exe))); } catch (e) { continue; }
+      homes.push(path.join(dir, '..', 'lib', 'ail'), path.join(dir, '..'));
+      break;
+    }
+  }
+  for (const h of homes) {
+    for (const p of [path.join(h, 'indent' + exe), path.join(h, 'build', 'tools', 'indent' + exe)]) {
+      if (isfile(p)) return p;
+    }
+  }
+  return null;
+}
+
 // Run the formatter as a filter: the indented text, or an error.
 function indent(tool, cwd, text) {
   return new Promise((resolve, reject) => {
     const child = cp.execFile(tool, ['-'], { cwd, encoding: 'utf8', maxBuffer: 1 << 28 },
       (err, stdout, stderr) => {
         if (err) reject(new Error(err.code === 'ENOENT'
-          ? `${tool} not found: run make tools in the AIL repository or set ail.indentPath`
+          ? `${tool} not found: ail.indentPath is to name the formatter of AIL`
           : (stderr.trim() || err.message)));
         else resolve(stdout);
       });
@@ -82,12 +123,17 @@ function activate(context) {
         const folder = vscode.workspace.getWorkspaceFolder(document.uri);
         const cwd = folder ? folder.uri.fsPath
           : document.uri.scheme === 'file' ? path.dirname(document.uri.fsPath) : process.cwd();
-        const set = vscode.workspace.getConfiguration('ail', document.uri).get('indentPath')
-          || 'build/tools/indent';
+        const set = vscode.workspace.getConfiguration('ail', document.uri).get('indentPath');
+        const tool = formatter(set, cwd, process.env, process.platform);
+        if (!tool) {
+          vscode.window.showErrorMessage('AIL: no formatter found: install AIL with its command ail'
+            + ' on PATH, run make tools in a checkout of AIL, or set ail.indentPath');
+          return [];
+        }
         const text = document.getText();
         let done;
         try {
-          done = await indent(path.resolve(cwd, set), cwd, text);
+          done = await indent(tool, cwd, text);
         } catch (e) {
           vscode.window.showErrorMessage(`AIL: ${e.message}`);
           return [];
@@ -108,4 +154,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, kind, strend, folds, indent };
+module.exports = { activate, deactivate, kind, strend, folds, formatter, indent };

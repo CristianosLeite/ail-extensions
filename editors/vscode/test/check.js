@@ -22,8 +22,14 @@
 //     of a use is left out: it has its path and nothing else.
 // And the blocks that folds() of extension.js gives must be those of the
 // depths that build/tools/indent gives the lines.
+//
+// Last, formatter() of extension.js must find the formatter in trees made
+// here as docs/cli.md of AIL lays them out: an installation, a checkout,
+// the directory of AIL_HOME, the setting, and none; and in the checkout
+// itself. The command ail is not asked where it finds its own.
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
@@ -116,6 +122,55 @@ function blocks(text) {
   return out;
 }
 
+// formatter() on made trees: the lines of what it gives wrongly
+function places() {
+  const out = [];
+  const t = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ail-check-')));
+  const file = (...p) => {
+    const f = path.join(t, ...p);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '');
+    return f;
+  };
+  try {
+    file('inst', 'bin', 'ail');
+    const inst = file('inst', 'lib', 'ail', 'indent');
+    file('co', 'build', 'ail');
+    const co = file('co', 'build', 'tools', 'indent');
+    file('win', 'bin', 'ail.exe');
+    const win = file('win', 'lib', 'ail', 'indent.exe');
+    file('bare', 'bin', 'ail');
+    fs.mkdirSync(path.join(t, 'ws'));
+    fs.mkdirSync(path.join(t, 'link'));
+    fs.symlinkSync(path.join(t, 'inst', 'bin', 'ail'), path.join(t, 'link', 'ail'));
+    const ws = path.join(t, 'ws');
+    const bin = (d) => path.join(t, d, 'bin');
+    const cases = [
+      ['an installation on PATH', '', ws, { PATH: `/nowhere:${bin('inst')}` }, 'linux', inst],
+      ['a link to its command on PATH', '', ws, { PATH: path.join(t, 'link') }, 'linux', inst],
+      ['a checkout on PATH', '', ws, { PATH: path.join(t, 'co', 'build') }, 'linux', co],
+      ['the first ail of PATH alone', '', ws, { PATH: `${bin('bare')}:${bin('inst')}` }, 'linux', null],
+      ['the folder is a checkout', '', path.join(t, 'co'), { PATH: bin('inst') }, 'linux', co],
+      ['AIL_HOME before PATH', '', ws, { AIL_HOME: path.join(t, 'inst', 'lib', 'ail'), PATH: path.join(t, 'co', 'build') }, 'linux', inst],
+      ['AIL_HOME of a checkout', '', ws, { AIL_HOME: path.join(t, 'co') }, 'linux', co],
+      ['AIL_HOME without a formatter', '', ws, { AIL_HOME: ws, PATH: bin('inst') }, 'linux', null],
+      ['the setting', 'x/indent', path.join(t, 'co'), { PATH: bin('inst') }, 'linux', path.join(t, 'co', 'x', 'indent')],
+      ['no AIL', '', ws, { PATH: '/nowhere' }, 'linux', null],
+      ['no PATH', '', ws, {}, 'linux', null],
+      ['Windows', '', ws, { Path: `C:\\nowhere;${bin('win')}` }, 'win32', win],
+      ['no .exe on Windows', '', ws, { Path: bin('inst') }, 'win32', null],
+      ['the checkout of AIL', '', root, {}, process.platform, path.join(root, 'build', 'tools', 'indent')],
+    ];
+    for (const [name, set, cwd, env, platform, want] of cases) {
+      const got = ext.formatter(set, cwd, env, platform);
+      if ((got && path.normalize(got)) !== want) out.push(`the formatter for ${name} is ${got}, not ${want}`);
+    }
+  } finally {
+    fs.rmSync(t, { recursive: true, force: true });
+  }
+  return out;
+}
+
 async function main() {
   const tm = lib('vscode-textmate');
   const onig = lib('vscode-oniguruma');
@@ -193,6 +248,7 @@ async function main() {
   for (const s of stmts) {
     if (!met.has(s)) { console.log(`the statement ${s} is in no source`); bad++; }
   }
+  for (const line of places()) { console.log(line); bad++; }
   console.log(`${files.length} sources, ${nlines} lines, ${stmts.size} statements, ${bad} wrong`);
   process.exit(bad ? 1 : 0);
 }
