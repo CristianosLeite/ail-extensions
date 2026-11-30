@@ -27,8 +27,11 @@
 // here as docs/cli.md of AIL lays them out: an installation, a checkout,
 // the directory of AIL_HOME, the setting, and none; and in the checkout
 // itself: the command as a shell finds it in PATH, and the first
-// directory that is AIL, with or without a formatter. The command ail
-// is not asked where it finds its own.
+// directory that is AIL, with or without a formatter. And manifest() of
+// extension.js must say of each of the texts here what the command ail
+// of the checkout says of a directory that has the text as its Ailfile,
+// named by AIL_HOME: that it is AIL, or not. Where the command finds
+// its own formatter from PATH is not asked of it.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -124,6 +127,66 @@ function blocks(text) {
   return out;
 }
 
+// texts that are a manifest and texts that are none, by one rule each
+const MANIFESTS = [
+  'name ail\nversion 0.2.6\n', 'name ail\nversion 0.2.6', '# a comment\n\nname  ail # the name\r\n\tversion 1.2.3\r\n',
+  '', 'name ail\n', 'version 0.2.6\n', 'version broken\n', 'name ail\nversion broken\n',
+  'name ail\nversion 0.2\n', 'name ail\nversion 0.2.6.1\n', 'name ail\nversion 01.2.6\n', 'name ail\nversion 0.2.6 \n',
+  'name ail\nversion 2097151.0.0\n', 'name ail\nversion 2097152.0.0\n', 'name ail\nversion 0.0.00\n', 'name ail\nversion 1..2\n',
+  'name ail\nname ail\nversion 0.2.6\n', 'name ail\nversion 0.2.6\nversion 0.2.6\n', 'name ail x\nversion 0.2.6\n', 'name\nversion 0.2.6\n',
+  'name Ail\nversion 0.2.6\n', 'name -a\nversion 0.2.6\n', 'name a-b_9\nversion 0.2.6\n', `name ${'a'.repeat(64)}\nversion 0.2.6\n`,
+  `name ${'a'.repeat(65)}\nversion 0.2.6\n`, 'name ail\nversion 0.2.6\nail 0.2.0\n', 'name ail\nversion 0.2.6\nail x\n',
+  'name ail\nversion 0.2.6\nother 1\n', 'name ail\nversion 0.2.6\n#name b\n', 'name ail#x\nversion 0.2.6\n', 'name ail\nversion 0.2.6\nx\x01\n',
+  'name ail\nversion 0.2.6\n# \x01\n', 'name ail\nversion 0.2.6\x7f\n', 'name ail\x0cversion 0.2.6\n',
+  'name ail\nversion 0.2.6\nbin a src/a.aiw\ntestbin b ./t/../b.aiw\n', 'name ail\nversion 0.2.6\nbin a\n', 'name ail\nversion 0.2.6\nbin a /a.aiw\n',
+  'name ail\nversion 0.2.6\nbin a ../a.aiw\n', 'name ail\nversion 0.2.6\nbin a a/../../b.aiw\n', 'name ail\nversion 0.2.6\nbin a p:a.aiw\n',
+  'name ail\nversion 0.2.6\nbin a a.aiw\ntestbin a b.aiw\n', 'name ail\nversion 0.2.6\nbin A a.aiw\n', 'name ail\nversion 0.2.6\nbin a a.aiw x\n',
+  'name ail\nversion 0.2.6\ndep a ../a\ndep b 1.0.0 https://example.org/b.git\n', 'name ail\nversion 0.2.6\ndep a\n', 'name ail\nversion 0.2.6\ndep ail ../a\n',
+  'name ail\nversion 0.2.6\ndep a ../a\ndep a ../b\n', 'name ail\nversion 0.2.6\ndep a 1.0 u\n', 'name ail\nversion 0.2.6\ndep a -x\n',
+  'name ail\nversion 0.2.6\ndep a 1.0.0 -u\n', 'name ail\nversion 0.2.6\ndep a 1.0.0 u v\n', 'name ail\nversion 0.2.6\nbin a a.aiw\ndep a ../a\n',
+];
+
+// manifest() on those texts against the command ail of the checkout,
+// which takes the directory AIL_HOME names as AIL or says that AIL is
+// not there: the lines of what differs
+function manifests() {
+  const out = [];
+  const ail = path.join(root, 'build', 'ail');
+  const t = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ail-check-')));
+  try {
+    const home = path.join(t, 'home');
+    const pkg = path.join(t, 'pkg');
+    fs.mkdirSync(path.join(home, 'lib'), { recursive: true });
+    fs.mkdirSync(pkg);
+    fs.symlinkSync(path.join(root, 'build', 'ailc'), path.join(home, 'ailc'));
+    fs.symlinkSync(path.join(root, 'build', 'tools', 'indent'), path.join(home, 'indent'));
+    fs.writeFileSync(path.join(pkg, 'Ailfile'), 'name p\nversion 0.0.1\n');
+    let yes = 0;
+    for (const text of MANIFESTS) {
+      fs.writeFileSync(path.join(home, 'Ailfile'), text, 'latin1');
+      let status = 0;
+      let err = '';
+      try {
+        execFileSync(ail, ['fmt', '--check'], { cwd: pkg, env: { AIL_HOME: home }, stdio: ['ignore', 'ignore', 'pipe'] });
+      } catch (e) {
+        status = e.status;
+        err = String(e.stderr);
+      }
+      const want = status === 0;
+      if (!want && !(status === 4 && err.includes('AIL is not where'))) {
+        out.push(`ail fmt --check ended with ${status} for the manifest ${JSON.stringify(text)}: ${err.trim()}`);
+        continue;
+      }
+      yes += want;
+      if (ext.manifest(text) !== want) out.push(`the manifest ${JSON.stringify(text)} is ${want ? 'one' : 'none'} for the command`);
+    }
+    if (yes === 0 || yes === MANIFESTS.length) out.push(`the command took ${yes} of ${MANIFESTS.length} manifests`);
+  } finally {
+    fs.rmSync(t, { recursive: true, force: true });
+  }
+  return out;
+}
+
 // formatter() on made trees: the lines of what it gives wrongly
 function places() {
   const out = [];
@@ -140,25 +203,39 @@ function places() {
     fs.chmodSync(f, 0o755);
     return f;
   };
+  // a manifest, as AIL has its own
+  const mf = (...p) => fs.writeFileSync(file(...p), 'name ail\nversion 0.2.6\n');
   // AIL as an installation has it under a prefix, and as a checkout
   const inst = (d, exe) => {
     prog(d, 'bin', 'ail' + exe);
-    file(d, 'lib', 'ail', 'Ailfile');
+    mf(d, 'lib', 'ail', 'Ailfile');
     prog(d, 'lib', 'ail', 'ailc' + exe);
   };
   try {
     inst('inst', '');
     const ins = prog('inst', 'lib', 'ail', 'indent');
     prog('co', 'build', 'ail');
-    file('co', 'Ailfile');
+    mf('co', 'Ailfile');
     prog('co', 'build', 'ailc');
     const co = prog('co', 'build', 'tools', 'indent');
     inst('win', '.exe');
     const win = prog('win', 'lib', 'ail', 'indent.exe');
-    // an installation without a formatter, and a file named like one
-    // where a checkout would have its own
+    // an installation without a formatter in a checkout that has one:
+    // two that are AIL, and the first is the one
     inst('bare', '');
+    mf('bare', 'Ailfile');
+    prog('bare', 'build', 'ailc');
     prog('bare', 'build', 'tools', 'indent');
+    // an installation whose manifest is none, in a checkout
+    inst('mal', '');
+    fs.writeFileSync(path.join(t, 'mal', 'lib', 'ail', 'Ailfile'), 'version broken\n');
+    prog('mal', 'lib', 'ail', 'indent');
+    mf('mal', 'Ailfile');
+    prog('mal', 'build', 'ailc');
+    const mal = prog('mal', 'build', 'tools', 'indent');
+    // a folder with a link to the command of the installation
+    fs.mkdirSync(path.join(t, 'ws4'));
+    fs.symlinkSync(path.join(t, 'inst', 'bin', 'ail'), path.join(t, 'ws4', 'ail'));
     // a formatter with no AIL around it
     prog('stray', 'bin', 'ail');
     prog('stray', 'lib', 'ail', 'indent');
@@ -169,7 +246,7 @@ function places() {
     const ven = prog('ws2', 'vendor', 'lib', 'ail', 'indent');
     // a folder that has the command, the build/ of a checkout
     prog('ws3', 'build', 'ail');
-    file('ws3', 'Ailfile');
+    mf('ws3', 'Ailfile');
     prog('ws3', 'build', 'ailc');
     const here = prog('ws3', 'build', 'tools', 'indent');
     fs.mkdirSync(path.join(t, 'ws'));
@@ -182,6 +259,10 @@ function places() {
       ['a link to its command on PATH', '', ws, { PATH: path.join(t, 'link') }, 'linux', ins],
       ['a checkout on PATH', '', ws, { PATH: path.join(t, 'co', 'build') }, 'linux', co],
       ['an installation without a formatter', '', ws, { PATH: `${bin('bare')}:${bin('inst')}` }, 'linux', null],
+      ['an installation with no manifest in a checkout', '', ws, { PATH: bin('mal') }, 'linux', mal],
+      ['AIL_HOME with no manifest', '', ws, { AIL_HOME: path.join(t, 'mal', 'lib', 'ail'), PATH: bin('inst') }, 'linux', null],
+      ['no PATH and the command in the folder', '', path.join(t, 'ws4'), {}, 'linux', null],
+      ['an empty PATH and the command in the folder', '', path.join(t, 'ws4'), { PATH: '' }, 'linux', ins],
       ['a formatter that no AIL is around', '', ws, { PATH: bin('stray') }, 'linux', null],
       ['a file ail that is no program', '', ws, { PATH: `${path.join(t, 'data')}:${bin('inst')}` }, 'linux', ins],
       ['an entry of PATH under the folder', '', path.join(t, 'ws2'), { PATH: 'vendor/bin' }, 'linux', ven],
@@ -286,7 +367,7 @@ async function main() {
   for (const s of stmts) {
     if (!met.has(s)) { console.log(`the statement ${s} is in no source`); bad++; }
   }
-  for (const line of places()) { console.log(line); bad++; }
+  for (const line of [...manifests(), ...places()]) { console.log(line); bad++; }
   console.log(`${files.length} sources, ${nlines} lines, ${stmts.size} statements, ${bad} wrong`);
   process.exit(bad ? 1 : 0);
 }

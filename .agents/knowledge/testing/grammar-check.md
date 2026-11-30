@@ -37,6 +37,17 @@ reported 1207 sources, 44010 lines, 87 statements, 0 wrong; on 2026-11-30, again
   into the function is named by the check. By hand on 2026-11-30, with the release 0.2.6:
   where `ail fmt` says `this AIL has no formatter` the function gives none, and where `sh`
   finds the installation behind a file that may not be run the function does too.
+- **The manifest is compared with the command itself** (2026-11-30, after the second review
+  found a third and a fourth difference from the command): `tools/check.sh` builds
+  `build/ail` of the checkout, and `manifests` of `check.js` writes each of 52 texts, one a
+  rule of `mfread`, as the `Ailfile` of a directory with the compiler and the formatter of
+  the checkout, runs `ail fmt --check` with `AIL_HOME` on it in a package it makes, and
+  requires `manifest` to say yes where the command ends with 0 and no where it says that
+  AIL is not there; 13 of the 52 are manifests. Seven rules taken out of `manifest` one at
+  a time were each named. The trees of `places` have manifests since, with two more
+  directories (an AIL without a formatter inside one with, a directory with no manifest
+  inside an AIL) and a folder with a link to the command for no `PATH` and an empty one;
+  24 cases. Which formatter the command takes from `PATH` is still not asked of it.
 
 ## What it found
 - Its first run, in the main repository, found 579 lines wrong: `sys` before a number, and

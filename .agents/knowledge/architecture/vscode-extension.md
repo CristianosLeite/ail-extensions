@@ -39,8 +39,17 @@ JavaScript with no build step and no dependency.
   the directory of the editor's process and skipped an entry with no name. It is now the
   first file that may be run, with such an entry taken from the workspace folder and, on
   Unix, an entry with no name the folder itself.
-- **What the lookup leaves out**: the manifest is not read as the command reads it; that
-  `Ailfile` is a file is enough. Whether a file of Windows may be run is not asked, and
+- **The manifest is read as the command reads it** (second review of the pull request 8,
+  2026-11-30): with "a file is enough", an installation whose `Ailfile` was `version broken`
+  in a checkout that was AIL gave the formatter of the installation, where the command
+  passes over it and takes the checkout, and `AIL_HOME` on such a directory gave a
+  formatter where the command ends with 4. `manifest` of `extension.js` repeats `mfread`
+  of `cli/manifest.aiw`: every key, not only the name and the version, since one line that
+  is wrong makes the directory no AIL.
+- **No `PATH` is no command** (same review): a `PATH` that is not set was read as an empty
+  one, which on Unix names the folder, so a link `ail` in the workspace was followed where
+  `sh` finds no command.
+- **What the lookup leaves out**: whether a file of Windows may be run is not asked, and
   `PATHEXT` is not read: the command there is `ail.exe`.
 - **The version of the extension is that of the AIL it was last brought to** (user,
   2026-11-30: 0.2.6), not the version of the package in `Ailfile`.

@@ -60,6 +60,59 @@ function folds(lines) {
   return out;
 }
 
+// Whether a text is a manifest as the command ail reads the Ailfile of an
+// AIL, mfread of cli/manifest.aiw of AIL (docs/packages.md there): fields
+// with blanks between, a field that starts with # ending its line; a name
+// and a version, each once, and whatever else it has well formed.
+function manifest(text) {
+  const name = (t) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(t);
+  const version = (t) => {
+    const m = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.exec(t);
+    return !!m && m.slice(1).every((n) => n.length <= 7 && +n <= 2097151);
+  };
+  // a path that stays inside the package
+  const source = (t) => {
+    if (t[0] === '/' || t.includes(':')) return false;
+    let down = 0;
+    for (const part of t.split('/')) {
+      if (part === '..') {
+        if (!down) return false;
+        down--;
+      } else if (part !== '' && part !== '.') down++;
+    }
+    return true;
+  };
+  const once = new Set();
+  const bins = new Set();
+  const deps = new Set();
+  for (const line of text.split('\n')) {
+    const f = [];
+    for (const w of line.split(/[ \t\r]+/)) {
+      if (w === '') continue;
+      if (w[0] === '#') break;
+      if (/[\x00-\x1f\x7f]/.test(w)) return false;
+      f.push(w);
+    }
+    if (!f.length) continue;
+    const k = f[0];
+    if (k === 'name' || k === 'version' || k === 'ail') {
+      if (f.length !== 2 || once.has(k)) return false;
+      if (!(k === 'name' ? name : version)(f[1])) return false;
+      once.add(k);
+    } else if (k === 'bin' || k === 'testbin') {
+      if (f.length !== 3 || !name(f[1]) || !source(f[2]) || bins.has(f[1])) return false;
+      bins.add(f[1]);
+    } else if (k === 'dep') {
+      if (f.length !== 3 && f.length !== 4) return false;
+      if (!name(f[1]) || f[1] === 'ail' || deps.has(f[1])) return false;
+      if (f.length === 4 && !version(f[2])) return false;
+      if (f[f.length - 1][0] === '-') return false;
+      deps.add(f[1]);
+    } else return false;
+  }
+  return once.has('name') && once.has('version');
+}
+
 // The path of the formatter for a file whose folder is cwd, or null if
 // there is none: what the setting ail.indentPath names, there or not; else
 // build/tools/indent of the folder, which a checkout of AIL has; else the
@@ -68,10 +121,10 @@ function folds(lines) {
 // and tlhomeat of cli/tool.aiw): the directory AIL_HOME names and no other
 // if it is set, else ../lib/ail from the directory of the command, where
 // an installation has it, then .., a checkout with the command in build/.
-// The first of them that is AIL, with an Ailfile and the compiler as ailc
-// or as build/ailc, is the one, also when it has no formatter, which is
-// indent or build/tools/indent there. On Windows a program may have .exe
-// after its name. The manifest is not read here: a file is enough.
+// The first of them that is AIL, with an Ailfile that is a manifest and
+// the compiler as ailc or as build/ailc, is the one, also when it has no
+// formatter, which is indent or build/tools/indent there. On Windows a
+// program may have .exe after its name. With no PATH there is no command.
 function formatter(set, cwd, env, platform) {
   if (set) return path.resolve(cwd, set);
   const win = platform === 'win32';
@@ -84,7 +137,12 @@ function formatter(set, cwd, env, platform) {
     return isfile(f) ? f : win && isfile(f + '.exe') ? f + '.exe' : null;
   };
   const indentof = (h) => prog(h, 'indent') || prog(h, 'build', 'tools', 'indent');
-  const ishome = (h) => isfile(path.join(h, 'Ailfile')) && !!(prog(h, 'ailc') || prog(h, 'build', 'ailc'));
+  const ishome = (h) => {
+    let text;
+    // bytes as characters, as the check reads a source
+    try { text = fs.readFileSync(path.join(h, 'Ailfile')).toString('latin1'); } catch (e) { return false; }
+    return manifest(text) && !!(prog(h, 'ailc') || prog(h, 'build', 'ailc'));
+  };
   const own = prog(cwd, 'build', 'tools', 'indent');
   if (own) return own;
   if (env.AIL_HOME) {
@@ -95,7 +153,8 @@ function formatter(set, cwd, env, platform) {
   // directory of PATH that may be run; on Unix an entry with no name is
   // the directory the shell is in, and one that starts there is under it
   const key = Object.keys(env).find((k) => (win ? k.toUpperCase() : k) === 'PATH');
-  for (const d of (key ? env[key] : '').split(win ? ';' : ':')) {
+  if (key === undefined) return null;
+  for (const d of env[key].split(win ? ';' : ':')) {
     if (!d && win) continue;
     const cmd = path.resolve(cwd, d, win ? 'ail.exe' : 'ail');
     if (!isfile(cmd)) continue;
@@ -167,4 +226,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, kind, strend, folds, formatter, indent };
+module.exports = { activate, deactivate, kind, strend, folds, manifest, formatter, indent };
